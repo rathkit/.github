@@ -1,0 +1,53 @@
+name: no-ai-attribution
+
+# Shared by every repository of the rathkit organizations: each one calls it from its own
+# attribution.yml. Fails when a pull request title, description or commit message, or a commit
+# pushed to the default branch, carries an AI attribution line (see AI_POLICY.md). It reads the
+# GitHub API and the event, so it checks out nothing and uses no third-party actions.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  no-ai-lines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Look for AI attribution lines
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          pattern='^[[:space:]]*(co-authored-by|assisted-by):.*(claude|anthropic)|^[[:space:]]*claude-session:|claude\.ai/code/session_|^[^[:alnum:]]*generated with \[?claude code'
+          bad=0
+          check() {
+            if printf '%s\n' "$2" | tr -d '\r' | grep -iE -e "$pattern"; then
+              echo "::error::AI attribution line in $1. Remove it."
+              bad=1
+            fi
+          }
+          case "$GITHUB_EVENT_NAME" in
+            pull_request)
+              title=$(gh api "repos/$REPO/pulls/$PR" --jq '.title')
+              body=$(gh api "repos/$REPO/pulls/$PR" --jq '.body // ""')
+              messages=$(gh api --paginate "repos/$REPO/pulls/$PR/commits" --jq '.[].commit.message')
+              check "the pull request title" "$title"
+              check "the pull request description" "$body"
+              check "a commit message" "$messages"
+              ;;
+            push)
+              messages=$(jq -r '.commits[].message' "$GITHUB_EVENT_PATH")
+              check "a pushed commit message" "$messages"
+              ;;
+            *)
+              echo "::error::unexpected event $GITHUB_EVENT_NAME"
+              exit 1
+              ;;
+          esac
+          exit "$bad"
