@@ -1,0 +1,37 @@
+# Runner definitions for every repository in the rathkit organization.
+# Every repository inherits it from the default branch of rathkit/.github, so a change takes effect when it reaches main.
+# The RunsOn stack setting RunnerConfigAutoExtendsFrom=.github does that; a repository needs no file of its own.
+#
+# Use:  runs-on: runs-on=${{ github.run_id }}-${{ strategy.job-index }}/runner=u24-x64
+#
+# Sized to make the AWS credits last: 4 vCPUs and at least 16 GB, like GitHub's own machines, on Spot.
+# Families are written "m8a.*" because a bare "m8a" also matches m8azn, and a bare "m8i" also matches m8i-flex.
+
+runners:
+  u24-x64: &linux-x64
+    image: ubuntu24-full-x64
+    cpu: 4
+    ram: [16, 32]
+    family: ["m8a.*", "m8i.*", "r8a.*", "r8i.*"]
+    volume: 60gb:gp3:250mbs:3000iops
+    spot: price-capacity-optimized
+    retry: when-interrupted
+    extras: ["s3-cache", "git-cache", "apt-cache"]
+
+  u26-x64:
+    <<: *linux-x64
+    image: ubuntu26-full-x64
+
+  # One exact machine type, for jobs that measure time. Spot and on-demand are the same hardware, so Spot stays on.
+  u24-x64-bench:
+    <<: *linux-x64
+    family: ["m8a.xlarge"]
+    extras: ["s3-cache", "git-cache", "apt-cache", "real-fsync"]
+
+  # Published benchmark figures: 16 full cores (the harness pins 2-9) and 32 GB, one exact machine type, never interrupted.
+  bench-publish:
+    image: ubuntu24-full-x64
+    family: ["c8a.4xlarge"]
+    volume: 80gb:gp3:400mbs:3000iops
+    spot: "false"
+    extras: ["s3-cache", "git-cache", "apt-cache", "real-fsync"]
