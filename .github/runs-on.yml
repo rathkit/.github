@@ -29,9 +29,14 @@ runners:
     extras: ["s3-cache", "git-cache", "apt-cache", "real-fsync"]
 
   # Published benchmark figures: 16 full cores (the harness pins 2-9) and 32 GB, one exact machine type, never interrupted.
-  bench-publish:
+  bench-publish: &bench-publish
     image: ubuntu24-full-x64
     family: ["c8a.4xlarge"]
     volume: 80gb:gp3:400mbs:3000iops
     spot: "false"
     extras: ["s3-cache", "git-cache", "apt-cache", "real-fsync"]
+
+  # The same on Intel. Its 16 vCPUs are 8 cores with two threads each, where the AMD machine has 16 cores.
+  bench-publish-intel:
+    <<: *bench-publish
+    family: ["c8i.4xlarge"]
